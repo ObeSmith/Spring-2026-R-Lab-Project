@@ -1,0 +1,271 @@
+---
+title: "PSY5993.SpringProject"
+author: "Obelyn Smith"
+date: "2026-03-19"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggeffects)
+library(viridis)
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+FullData <- read.csv("ObeSocialCognitionDatasetParticipantOnly.csv")
+```
+
+*Manipulated Dataset.*
+```{r}
+ManData<-FullData
+```
+
+*Creating Duplicate Columns.*
+```{r}
+ManData$PT1 <- ManData$IRI_21
+ManData$PT2 <- ManData$IRI_25
+ManData$PT3 <- ManData$IRI_8
+ManData$PT4R <- ManData$IRI_3
+ManData$PT5 <- ManData$IRI_28
+ManData$PT6R <- ManData$IRI_15
+ManData$PT7 <- ManData$IRI_11
+```
+
+*Relocating those Columns Forward.*
+```{r}
+ManData<- relocate(ManData, "PT1", .before = "age") 
+ManData<- relocate(ManData, "PT2", .before = "age") 
+ManData<- relocate(ManData, "PT3", .before = "age") 
+ManData<- relocate(ManData, "PT4R", .before = "age") 
+ManData<- relocate(ManData, "PT5", .before = "age") 
+ManData<- relocate(ManData, "PT6R", .before = "age") 
+ManData<- relocate(ManData, "PT7", .before = "age") 
+```
+
+*Assigning, for each PT column, numerical value to the answers.*
+```{r}
+ManData <- ManData |> 
+  mutate(PT1 = case_when(
+
+  PT1 == "Describes me rather well" ~ 4,
+  PT1 == "Describes me very well" ~ 5,
+  PT1 == "Describes me somewhat well" ~ 3, 
+  PT1 == "Does not describe me very well" ~ 2,
+  PT1 == "Does not describe me well" ~ 1
+))
+```
+
+```{r}
+ManData <- ManData |> 
+  mutate(PT2 = case_when(
+
+  PT2 == "Describes me rather well" ~ 4,
+  PT2 == "Describes me very well" ~ 5,
+  PT2 == "Describes me somewhat well" ~ 3, 
+  PT2 == "Does not describe me very well" ~ 2,
+  PT2 == "Does not describe me well" ~ 1
+))
+```
+
+```{r}
+ManData <- ManData |> 
+  mutate(PT3 = case_when(
+
+  PT3 == "Describes me rather well" ~ 4,
+  PT3 == "Describes me very well" ~ 5,
+  PT3 == "Describes me somewhat well" ~ 3, 
+  PT3 == "Does not describe me very well" ~ 2,
+  PT3 == "Does not describe me well" ~ 1
+))
+```
+
+*This is reverse scored.*
+```{r}
+ManData <- ManData |> 
+  mutate(PT4R = case_when(
+
+  PT4R == "Describes me rather well" ~ 2,
+  PT4R == "Describes me very well" ~ 1,
+  PT4R == "Describes me somewhat well" ~ 3, 
+  PT4R == "Does not describe me very well" ~ 4,
+  PT4R == "Does not describe me well" ~ 5
+))
+```
+
+```{r}
+ManData <- ManData |> 
+  mutate(PT5 = case_when(
+
+  PT5 == "Describes me rather well" ~ 4,
+  PT5 == "Describes me very well" ~ 5,
+  PT5 == "Describes me somewhat well" ~ 3, 
+  PT5 == "Does not describe me very well" ~ 2,
+  PT5 == "Does not describe me well" ~ 1
+))
+```
+
+*This is reverse scored.* 
+```{r}
+ManData <- ManData |> 
+  mutate(PT6R = case_when(
+
+  PT6R == "Describes me rather well" ~ 2,
+  PT6R == "Describes me very well" ~ 1,
+  PT6R == "Describes me somewhat well" ~ 3, 
+  PT6R == "Does not describe me very well" ~ 4,
+  PT6R == "Does not describe me well" ~ 5
+))
+```
+
+```{r}
+
+ManData <- ManData |> 
+  mutate(PT7 = case_when(
+
+  PT7 == "Describes me rather well" ~ 4,
+  PT7 == "Describes me very well" ~ 5,
+  PT7 == "Describes me somewhat well" ~ 3, 
+  PT7 == "Does not describe me very well" ~ 2,
+  PT7 == "Does not describe me well" ~ 1
+))
+```
+
+*Having transformed everything into numerical values, we can now score PT aspect of the IRI by using the row summary function.*
+```{r}
+ManData$PTScoreAg <- rowSums(ManData[2:8])
+ManData$PTScore <- ManData$PTScoreAg/7
+ManData<- relocate(ManData, "PTScore", .before = "age")
+```
+
+*To practice scoring, I began working on the Compassion aspect portion of the data cleaning. The following variables from the dictionary will be relevant: bfas_2R, bfas_12, bfas_22, bfas_32R, bfas_42, bfas_52R, bfas_62R, bfas_72, bfas_82R, bfas_92. Since these are all numerical, I will simply add a new column. Afterwards, I divided it by 10 to get the mean. Finally, I relocated this column to the front.*
+```{r}
+ManData$CompassionScoreRaw <- rowSums(ManData[,c("bfas_2R", "bfas_12", "bfas_22", "bfas_32R", "bfas_42", "bfas_52R", "bfas_62R", "bfas_72", "bfas_82R", "bfas_92")])
+```
+
+```{r}
+ManData$CompassionScore <- ManData$CompassionScoreRaw/10
+```
+
+```{r}
+ManData <- relocate(ManData, "CompassionScore", .before = "age")
+```
+
+
+***Analyses Section***
+*In this section, I will run the linear model for my main analysis and create visuals. First, the Simple Linear Regression.* 
+```{r}
+simpMod <- lm(rmet_total ~PTScore, data = ManData)
+summary(simpMod)
+#The p-value is 0.00219. P is, thus, less than or equal to 0.01. Therefore, we reject the null hypothesis. 
+#We can look at Multiple R Squared for our effect size. Using Cohen's guidelines, R Squared is 0.023, which meets the criteria for a small effect This means that PTScore alone explains a minute  amount of the variance with the p-value showing evidence of a statistically significant effect. 
+```
+
+*This is the Multiple Linear Regression.*
+```{r}
+multMod <- lm(rmet_total ~PTScore + CompassionScore, data = ManData)
+summary(multMod)
+#The overall p-value is 5.126e-10. P is, thus, less than or equal to 0.01. Therefore, we reject the null hypothesis. Together, PTScore and Compassion explain a small amount of the variance in the EyesTask. Alone, however, PTScore has a p-value of 0.954, meaning PTScore is not a strong predictor of the variance on the Eyes Task in this model. 
+#We can look at Multiple R Squared for our effect size. Using Cohen's guidelines, the multiple R Squared is 0.1, which is still a small effect. 
+```
+
+*Multiple Linear Regression Visual.*
+```{r}
+predict1<- ggpredict(multMod, terms=c("CompassionScore", "PTScore"))
+plot(predict1) + labs(x="PT Score and Compassion Score", y="Eyes Task Total", title = "Predictive Ability of PT Score and Compassion Score Together", subtitle = "Multiple Linear Regression")
+# This visual shows the overlap between the Compassion Score and the PT Score; the evidence suggests that PT Score does not account for the variance in the results of the Eyes Task beyond Compassion. 
+```
+
+*Scatterplots*
+
+```{r}
+ggplot(ManData, aes(PTScore, rmet_total, colour = CompassionScore)) + geom_point() + geom_smooth(method=lm) + labs(x="Perspective Taking Score", y="Eyes Task Total", title = "Relationship between Perspective Taking and Eyes Task", subtitle = "Scatterplot") + scale_color_viridis(discrete=FALSE, option="inferno")
+```
+
+```{r}
+cor(ManData$PTScore, ManData$rmet_total)
+```
+
+
+```{r}
+ggplot(ManData, aes(CompassionScore, rmet_total, colour = PTScore)) + geom_point() + geom_smooth(method=lm) + labs(x="Compassion Score", y="Eyes Task Total", title = "Relationship between Compassion and Eyes Task", subtitle = "Scatterplot") + scale_color_viridis(discrete=FALSE, option="inferno")
+```
+
+```{r}
+cor(ManData$CompassionScore, ManData$rmet_total)
+```
+
+
+```{r}
+cor(ManData$CompassionScore, ManData$PTScore)
+```
+
+**Exploratory Analysis**
+*The first aspect of this will be creating a correlation matrix between BFAS and the Eyes Score. This will help us understand which traits or aspects to do further exploratory analysis with linear regression models on.* 
+```{r}
+#First, we will make a small dataset with only the BFAS Traits, Aspects, and Eyes Score. 
+exploreDat <- ManData[, c("bfas_agreeableness","bfas_conscientiousness","bfas_extraversion", "bfas_neuroticism", "bfas_opennessdomain", "bfas_assertiveness","bfas_compassion","bfas_enthusiasm","bfas_industriousness","bfas_intellect","bfas_opennessaspect","bfas_orderliness","bfas_politeness","bfas_volatility","bfas_withdrawal","rmet_total")]
+```
+
+```{r}
+corMatrix <- cor(exploreDat)
+#As compassion is at a medium correlation effect (0.314086169), I looked for variables at or near medium effect. The following columns met this criteria: bfas_opennessaspect, bfas_opennessdomain, and bfas_assertiveness.
+```
+
+*Now, we will run two analyses for each of the columns above. The first analysis will be a linear regression model of the column on it's own (simple). The second will be the model with the column in addition to Compassion and PTScore.*
+```{r}
+newMod1 <- lm(rmet_total ~bfas_opennessaspect, data = ManData)
+summary(newMod1)
+#P-value allows us to reject the null, but the R^2 shows that the effect does not meet the criteria for even a small effect. 
+```
+
+```{r}
+newMod1.2 <- lm(rmet_total ~bfas_opennessaspect +PTScore + CompassionScore, data = ManData)
+summary(newMod1.2)
+```
+
+```{r}
+newMod2 <- lm(rmet_total ~bfas_opennessdomain, data = ManData)
+summary(newMod2)
+```
+
+```{r}
+newMod2.2 <- lm(rmet_total ~bfas_opennessdomain + PTScore + CompassionScore, data = ManData)
+summary(newMod2.2)
+```
+
+```{r}
+newMod3 <- lm(rmet_total ~bfas_assertiveness, data = ManData)
+summary(newMod3)
+#Not sure why R^2 is negative here! 
+```
+
+```{r}
+newMod3.2 <- lm(rmet_total ~bfas_assertiveness + PTScore + CompassionScore, data = ManData)
+summary(newMod3.2)
+```
+
+Overall, none of the effects for the models meet the criteria for a small effect, although the p-value suggests the evidence is strong consistently for Compassion, the third variable (in several cases). PTScore consistently has p-values larger than 0.01, suggesting it's ability to account for the variance in the Eyes Task is consistently negligible when Compassion and/or another variable are added into the mix. 
+
+**Ignore**
+*This point onwards is simply "scratch-paper."* 
+#This is just what I did to help myself double-check that my scoring was accurate. 
+```{r}
+JustSeeing<- ManData$bfas_compassion
+JustSeeing2<- ManData$CompassionScore
+```
+
+```{r}
+colnames(ManData)
+```
+
+*Exporting Dataset*
+```{r}
+write.csv(ManData, "CleanedManData.csv", row.names = FALSE)
+```
